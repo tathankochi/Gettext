@@ -118,7 +118,9 @@ final class StrictPoLoader extends Loader
         do {
             $this->position += strspn($this->data, " \n\r\t\v\0", $this->position);
             $checkpoint ?? $checkpoint = $this->position;
-        } while (($this->isDisabled && $this->readString('#~')) || ($this->inPreviousPart && $this->readString('#|')));
+        } while (($this->isDisabled && $this->inPreviousPart && $this->readString('#~|'))
+            || ($this->isDisabled && $this->readString('#~'))
+            || ($this->inPreviousPart && $this->readString('#|')));
 
         return $checkpoint;
     }
@@ -253,6 +255,12 @@ final class StrictPoLoader extends Loader
         }
         $type = strpbrk($this->data[$this->position] ?? '', '~|,:.') ?: '';
         $this->position += strlen($type);
+        // The GNU gettext tools write the previous translation of a disabled one as "#~|"
+        if ($type === '~' && $this->readChar('|')) {
+            $this->translation->disable();
+            $this->isDisabled = true;
+            $type = '|';
+        }
         // Only a single space might be optionally added
         $this->readChar(' ');
         switch ($type) {
@@ -376,11 +384,13 @@ final class StrictPoLoader extends Loader
      */
     private function readPluralTranslation(bool $throwIfNotFound = false): bool
     {
-        $this->readWhitespace();
+        $checkpoint = $this->readWhitespace();
         if (!$this->readString('msgstr')) {
             if ($throwIfNotFound) {
                 throw new Exception("Expected indexed msgstr{$this->getErrorPosition()}");
             }
+            // The "#~" that was skipped might belong to the next translation
+            $this->position = $checkpoint;
 
             return false;
         }

@@ -86,6 +86,77 @@ class StrictPoLoaderTest extends BasePoLoaderTestCase
         $this->assertEquals($translation->getPreviousPlural(), 'previous plural');
     }
 
+    public function testDisabledWithPreviousTranslationFromGnuGettext(): void
+    {
+        $po = '#~| msgctxt "previous ctx"
+        #~| msgid ""
+        #~| "previous "
+        #~| "original"
+        #~| msgid_plural "previous plural"
+        #~ msgctxt "ctx"
+        #~ msgid "original"
+        #~ msgid_plural "plural"
+        #~ msgstr[0] "translation"
+
+        #~| msgid "previous original 2"
+        #~ msgid "original 2"
+        #~ msgstr "translation 2"
+
+        msgid "original 3"
+        msgstr "translation 3"';
+        $translations = $this->createPoLoader()->loadString($po);
+
+        $this->assertCount(3, $translations);
+
+        $translation = $translations->find('ctx', 'original');
+        $this->assertNotNull($translation);
+        $this->assertTrue($translation->isDisabled());
+        $this->assertEquals('plural', $translation->getPlural());
+        $this->assertEquals('translation', $translation->getTranslation());
+        $this->assertEquals('previous ctx', $translation->getPreviousContext());
+        $this->assertEquals('previous original', $translation->getPreviousOriginal());
+        $this->assertEquals('previous plural', $translation->getPreviousPlural());
+
+        $translation = $translations->find(null, 'original 2');
+        $this->assertNotNull($translation);
+        $this->assertTrue($translation->isDisabled());
+        $this->assertNull($translation->getPreviousContext());
+        $this->assertEquals('previous original 2', $translation->getPreviousOriginal());
+        $this->assertNull($translation->getPreviousPlural());
+
+        $translation = $translations->find(null, 'original 3');
+        $this->assertNotNull($translation);
+        $this->assertFalse($translation->isDisabled());
+        $this->assertNull($translation->getPreviousOriginal());
+    }
+
+    public function testConsecutiveDisabledPluralTranslations(): void
+    {
+        $po = '#~ msgid "%d file"
+        #~ msgid_plural "%d files"
+        #~ msgstr[0] "%d Datei"
+        #~ msgstr[1] "%d Dateien"
+
+        #~ msgid "%d folder"
+        #~ msgid_plural "%d folders"
+        #~ msgstr[0] "%d Ordner"
+        #~ msgstr[1] "%d Ordner"
+
+        #~ msgid "Close"
+        #~ msgstr "Schließen"';
+        $translations = $this->createPoLoader()->loadString($po);
+
+        $this->assertCount(3, $translations);
+
+        foreach ($translations as $translation) {
+            $this->assertTrue($translation->isDisabled());
+        }
+
+        $this->assertSame(['%d Dateien'], $translations->find(null, '%d file')->getPluralTranslations());
+        $this->assertSame('%d folders', $translations->find(null, '%d folder')->getPlural());
+        $this->assertSame('Schließen', $translations->find(null, 'Close')->getTranslation());
+    }
+
     public function badFormattedPoProvider(): array
     {
         return [
