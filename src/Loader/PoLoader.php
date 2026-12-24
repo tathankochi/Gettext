@@ -37,13 +37,10 @@ final class PoLoader extends Loader
             //Multiline
             while (substr($line, -1, 1) === '"'
                 && $nextLine !== false
-                && (substr(trim($nextLine), 0, 1) === '"' || substr(trim($nextLine), 0, 4) === '#~ "')
+                // The next line can be a normal, disabled (#~), previous (#|) or disabled previous (#~|) one
+                && preg_match('/^(?:#~ |(?:#~ )?#\| |#~\| )?"/', trim($nextLine), $matches)
             ) {
-                if (substr(trim($nextLine), 0, 1) === '"') { // Normal multiline
-                    $line = substr($line, 0, -1).substr(trim($nextLine), 1);
-                } elseif (substr(trim($nextLine), 0, 4) === '#~ "') { // Disabled multiline
-                    $line = substr($line, 0, -1).substr(trim($nextLine), 4);
-                }
+                $line = substr($line, 0, -1).substr(trim($nextLine), strlen($matches[0]));
                 $nextLine = next($lines);
             }
 
@@ -70,6 +67,11 @@ final class PoLoader extends Loader
                 $data = $splitLine[1] ?? '';
             }
 
+            if ($key === '#~|') { // This is how the GNU gettext tools write "#~ #|"
+                $translation->disable();
+                $key = '#|';
+            }
+
             if ($data === '') {
                 $line = $nextLine;
                 continue;
@@ -94,6 +96,9 @@ final class PoLoader extends Loader
                             $translation->getReferences()->add($matches[1], $line);
                         }
                     }
+                    break;
+                case '#|':
+                    self::addPrevious($translation, $data);
                     break;
                 case 'msgctxt':
                     $translation = $translation->withContext(self::decode($data));
@@ -157,6 +162,24 @@ final class PoLoader extends Loader
         }
 
         return $translations;
+    }
+
+    private static function addPrevious(Translation $translation, string $data): void
+    {
+        $splitLine = preg_split('/\s+/', $data, 2);
+        $value = self::decode($splitLine[1] ?? '');
+
+        switch ($splitLine[0]) {
+            case 'msgctxt':
+                $translation->setPreviousContext($value);
+                break;
+            case 'msgid':
+                $translation->setPreviousOriginal($value);
+                break;
+            case 'msgid_plural':
+                $translation->setPreviousPlural($value);
+                break;
+        }
     }
 
     private static function parseHeaders(?string $string): array

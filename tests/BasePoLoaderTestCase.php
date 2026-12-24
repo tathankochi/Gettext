@@ -287,6 +287,45 @@ EOT;
         );
     }
 
+    public function testPreviousStrings(): void
+    {
+        $po = <<<'EOT'
+#, fuzzy
+#| msgctxt "Old context"
+#| msgid ""
+#| "Old "
+#| "text"
+#| msgid_plural "Old \"texts\""
+msgctxt "Context"
+msgid "Text"
+msgid_plural "Texts"
+msgstr[0] "Texte"
+msgstr[1] "Textes"
+
+#~ #| msgid ""
+#~ #| "Old "
+#~ #| "obsolete"
+#~ msgid "Obsolete"
+#~ msgstr "Obsolète"
+EOT;
+        $translations = $this->createPoLoader()->loadString($po);
+        $this->assertCount(2, $translations);
+
+        $translation = $translations->find('Context', 'Text');
+        $this->assertSame('Old context', $translation->getPreviousContext());
+        $this->assertSame('Old text', $translation->getPreviousOriginal());
+        $this->assertSame('Old "texts"', $translation->getPreviousPlural());
+        $this->assertSame('Texte', $translation->getTranslation());
+        $this->assertSame(['Textes'], $translation->getPluralTranslations());
+
+        $translation = $translations->find(null, 'Obsolete');
+        $this->assertTrue($translation->isDisabled());
+        $this->assertNull($translation->getPreviousContext());
+        $this->assertSame('Old obsolete', $translation->getPreviousOriginal());
+        $this->assertNull($translation->getPreviousPlural());
+        $this->assertSame('Obsolète', $translation->getTranslation());
+    }
+
     public function testZeroStrings(): void
     {
         $po = <<<'EOT'

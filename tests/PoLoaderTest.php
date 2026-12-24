@@ -53,4 +53,23 @@ EOT;
         $this->assertSame('Hallo', $translations->find(null, 'Hello')->getTranslation());
         $this->assertSame(['Reviewed by Max'], $translations->find(null, 'Bye')->getComments()->toArray());
     }
+
+    public function testPreviousStringsOfDisabledTranslationFromGnuGettext(): void
+    {
+        $po = <<<'EOT'
+#~| msgctxt "Old context"
+#~| msgid ""
+#~| "Old "
+#~| "text"
+#~ msgid "Text"
+#~ msgstr "Texte"
+EOT;
+        $translation = $this->createPoLoader()->loadString($po)->find(null, 'Text');
+
+        $this->assertNotNull($translation);
+        $this->assertTrue($translation->isDisabled());
+        $this->assertSame('Old context', $translation->getPreviousContext());
+        $this->assertSame('Old text', $translation->getPreviousOriginal());
+        $this->assertSame('Texte', $translation->getTranslation());
+    }
 }
