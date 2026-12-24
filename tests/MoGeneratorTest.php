@@ -86,6 +86,47 @@ class MoGeneratorTest extends TestCase
         $this->assertSame(['%d файла', '%d файлов'], $result->find(null, '%d file')->getPluralTranslations());
     }
 
+    public function testSinglePluralForm(): void
+    {
+        $translations = Translations::create();
+        $translations->getHeaders()->setPluralForm(1, '0');
+        $translation = Translation::create(null, '%d file');
+        $translation->setPlural('%d files');
+        $translation->translate('%d ファイル');
+        $translations->add($translation);
+
+        $mo = (new MoGenerator())->generateString($translations);
+        $result = (new MoLoader())->loadString($mo)->find(null, '%d file');
+
+        $this->assertStringContainsString("\x00%d file\x00%d files\x00", $mo);
+        $this->assertStringEndsWith("\x00%d ファイル\x00", $mo);
+        $this->assertSame('%d files', $result->getPlural());
+        $this->assertSame('%d ファイル', $result->getTranslation());
+        $this->assertSame([], $result->getPluralTranslations());
+    }
+
+    public function testEmptyAndZeroPluralFormsKeepTheirPosition(): void
+    {
+        $translations = Translations::create();
+        $translations->setLanguage('ru');
+        $translation = Translation::create(null, '%d file');
+        $translation->setPlural('%d files');
+        $translation->translate('%d файл');
+        $translation->translatePlural('', '%d файлов');
+        $translations->add($translation);
+
+        $translation = Translation::create(null, 'One');
+        $translation->setPlural('Many');
+        $translation->translate('1');
+        $translation->translatePlural('0', '2');
+        $translations->add($translation);
+
+        $result = (new MoLoader())->loadString((new MoGenerator())->generateString($translations));
+
+        $this->assertSame(['', '%d файлов'], $result->find(null, '%d file')->getPluralTranslations());
+        $this->assertSame(['0', '2'], $result->find(null, 'One')->getPluralTranslations());
+    }
+
     public function testZeroStrings(): void
     {
         $translations = Translations::create();

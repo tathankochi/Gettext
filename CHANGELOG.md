@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 Previous releases are documented in [github releases](https://github.com/oscarotero/Gettext/releases)
 
+## Unreleased
+### Fixed
+- `MoGenerator` writes the plural form of languages with `nplurals=1`, such as Japanese, as `msgfmt` does.
+- `MoLoader` keeps the position of plural translations when one of them is empty or "0".
+
 ## [5.8.0] - 2026-12-21
 ### Added
 - Add `Merge::DISABLED_OURS` to keep a re-added string active [#319]

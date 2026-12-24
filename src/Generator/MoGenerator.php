@@ -74,10 +74,12 @@ final class MoGenerator extends Generator
         foreach ($messages as $originalString => $translation) {
             if (is_string($translation)) {
                 $translationString = $translation;
-            } elseif (self::hasPluralTranslations($translation)) {
+            } elseif (self::hasPluralTranslations($translation, $pluralSize)) {
                 $originalString .= "\x00{$translation->getPlural()}";
-                $translationString = "{$translation->getTranslation()}\x00"
-                    .implode("\x00", $translation->getPluralTranslations($pluralSize));
+                $translationString = implode("\x00", array_merge(
+                    [$translation->getTranslation()],
+                    $translation->getPluralTranslations($pluralSize)
+                ));
             } else {
                 $translationString = $translation->getTranslation();
             }
@@ -157,12 +159,15 @@ final class MoGenerator extends Generator
         return $mo;
     }
 
-    private static function hasPluralTranslations(Translation $translation): bool
+    private static function hasPluralTranslations(Translation $translation, ?int $pluralSize): bool
     {
         if ($translation->getPlural() === null || $translation->getPlural() === '') {
             return false;
         }
 
-        return implode('', $translation->getPluralTranslations()) !== '';
+        $pluralTranslations = $translation->getPluralTranslations($pluralSize);
+
+        // Languages such as Japanese have a single form (nplurals=1), so there is no other translation to expect
+        return $pluralTranslations === [] || implode('', $pluralTranslations) !== '';
     }
 }
